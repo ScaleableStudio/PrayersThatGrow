@@ -65,11 +65,16 @@ function lookup(key) {
   return v == null ? v : esc(v);
 }
 
+// The one public address of a page (Ken 2026-12-30: canonical tag, sitemap). Follows deploy.domain, so the move to
+// prayersthatgrow.com needs no change here.
+const pageUrl = f => `https://${cfg.deploy.domain}/${f === 'index.html' ? '' : f}`;
+
 function render(file, base) {
   let s = fs.readFileSync(file, 'utf8');
   const metaMatch = s.match(/^<!--meta (\{[\s\S]*?\})-->\s*/);
   if (!metaMatch) throw new Error(`${file}: first line must be <!--meta {...}-->`);
   const meta = JSON.parse(metaMatch[1]);
+  meta.url = pageUrl(path.basename(file));
   s = s.slice(metaMatch[0].length);
   s = s.replace(/\{\{>\s*([a-z-]+)\s*\}\}/g, (_, n) => fs.readFileSync(path.join(root, 'src', 'partials', n + '.html'), 'utf8'));
   s = s.replace(/\{\{\s*page\.([a-z]+)\s*\}\}/g, (_, k) => esc(meta[k] ?? ''));
@@ -103,6 +108,12 @@ for (const f of fs.readdirSync(path.join(root, 'src', 'pages')).filter(f => f.en
   fs.writeFileSync(path.join(site, f), render(path.join(root, 'src', 'pages', f), ''), 'utf8');
   console.log('site/' + f);
 }
+const pages = fs.readdirSync(path.join(root, 'src', 'pages')).filter(f => f.endsWith('.html')).sort((a, b) => (b === 'index.html') - (a === 'index.html') || a.localeCompare(b));
+fs.writeFileSync(path.join(site, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+  pages.map(f => `<url><loc>${esc(pageUrl(f))}</loc></url>`).join('\n') + '\n</urlset>\n', 'utf8');
+fs.writeFileSync(path.join(site, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: https://${cfg.deploy.domain}/sitemap.xml\n`, 'utf8');
+console.log('site/sitemap.xml, site/robots.txt');
+
 const drafts = path.join(root, '_drafts');
 fs.mkdirSync(drafts, { recursive: true });
 for (const f of fs.readdirSync(path.join(root, 'src', 'drafts')).filter(f => f.endsWith('.html'))) {

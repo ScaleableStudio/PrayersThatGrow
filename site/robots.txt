@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://bus1idea.scalablestudio.online/sitemap.xml
